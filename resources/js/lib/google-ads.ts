@@ -120,9 +120,20 @@ export async function loadGpt(): Promise<GoogleTag> {
     });
 }
 
-/** The AdSense script for one publisher account. */
+/** The AdSense script for one publisher account. The head tag already counts; do not add a second copy. */
 export function loadAdSense(clientId: string): Promise<void> {
-    return loadScript(`${ADSENSE_URL}?client=${encodeURIComponent(clientId)}`, {
+    const src = `${ADSENSE_URL}?client=${encodeURIComponent(clientId)}`;
+    const existing = Array.from(document.scripts).find((script) => {
+        const source = script.getAttribute('src') ?? '';
+
+        return source.includes('adsbygoogle.js') && source.includes(`client=${clientId}`);
+    });
+
+    if (existing) {
+        return Promise.resolve();
+    }
+
+    return loadScript(src, {
         crossorigin: 'anonymous',
     });
 }

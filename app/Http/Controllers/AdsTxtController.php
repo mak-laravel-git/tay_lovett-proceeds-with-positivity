@@ -12,7 +12,7 @@ class AdsTxtController extends Controller
 {
     public function __invoke(): Response
     {
-        $content = trim((string) GoogleAdSetting::query()->value('ads_txt'));
+        $content = GoogleAdSetting::resolvedAdsTxt();
 
         abort_if($content === '', 404);
 

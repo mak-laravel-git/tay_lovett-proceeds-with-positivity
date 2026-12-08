@@ -58,7 +58,7 @@ class PlacementController extends Controller
             'switches' => [
                 'rewarded_enabled' => $settings->rewarded_enabled,
                 'display_enabled' => $settings->display_enabled,
-                'has_adsense_client' => filled($settings->adsense_client_id),
+                'has_adsense_client' => filled($settings->publisherClientId()),
             ],
         ]);
     }

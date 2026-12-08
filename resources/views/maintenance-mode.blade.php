@@ -25,6 +25,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    @php($adsenseClient = \App\Models\GoogleAdSetting::resolvedClientId())
+    @if ($adsenseClient !== '')
+        <meta name="google-adsense-account" content="{{ $adsenseClient }}">
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $adsenseClient }}"
+            crossorigin="anonymous"></script>
+    @endif
     <title>{{ $title }} · {{ $site['name'] }}</title>
     @if ($site['favicon_url'])
         <link rel="icon" href="{{ $site['favicon_url'] }}">

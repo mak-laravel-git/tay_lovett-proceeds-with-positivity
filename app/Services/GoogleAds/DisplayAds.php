@@ -50,7 +50,7 @@ class DisplayAds
         $emptyAreas = $this->emptyAreas($settings, array_column($placements, 'location'));
 
         return $placements === [] && $emptyAreas === [] ? null : [
-            'client' => $settings->adsense_client_id,
+            'client' => $settings->publisherClientId() ?: null,
             'test_mode' => $settings->test_mode,
             'placements' => $placements,
             'empty_areas' => $emptyAreas,
@@ -113,7 +113,7 @@ class DisplayAds
         if ($placement->network === AdNetwork::AdSense) {
             $slot = $placement->adsense_slot_id;
 
-            if (blank($slot) || blank($settings->adsense_client_id)) {
+            if (blank($slot) || blank($settings->publisherClientId())) {
                 return null;
             }
         } else {

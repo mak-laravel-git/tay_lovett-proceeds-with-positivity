@@ -29,6 +29,10 @@ class SettingsController extends Controller
                 'ads_txt' => $settings->ads_txt ?? '',
             ],
             'ads_txt_url' => url('/ads.txt'),
+            'fallback' => [
+                'adsense_client_id' => (string) config('adsense.client_id'),
+                'ads_txt' => (string) config('adsense.ads_txt'),
+            ],
         ]);
     }
 

@@ -4,6 +4,14 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
+        {{-- Stored publisher id when the database has one; otherwise the built-in publisher in config/adsense.php. --}}
+        @php($adsenseClient = \App\Models\GoogleAdSetting::resolvedClientId())
+        @if ($adsenseClient !== '')
+            <meta name="google-adsense-account" content="{{ $adsenseClient }}">
+            <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client={{ $adsenseClient }}"
+                crossorigin="anonymous"></script>
+        @endif
+
         {{-- The site is light only. --}}
         <style>
             html {

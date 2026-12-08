@@ -155,7 +155,9 @@ test('ad unit rules are enforced', function (array $changes, string $field) {
 ]);
 
 test('Google settings are validated and ads.txt is served from them', function () {
-    $this->get('/ads.txt')->assertNotFound();
+    $this->get('/ads.txt')
+        ->assertOk()
+        ->assertSee('pub-1869506239933132');
     $this->actingAs($this->admin);
 
     $form = [
@@ -172,7 +174,8 @@ test('Google settings are validated and ads.txt is served from them', function (
     $this->get('/ads.txt')
         ->assertOk()
         ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
-        ->assertSee('f08c47fec0942fa0');
+        ->assertSee('pub-1234567890123456')
+        ->assertDontSee('pub-1869506239933132');
 });
 
 test('regular ads reach public pages only, and only when switched on and complete', function () {

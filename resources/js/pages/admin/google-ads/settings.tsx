@@ -19,9 +19,17 @@ type Props = {
         ads_txt: string;
     };
     ads_txt_url: string;
+    fallback: {
+        adsense_client_id: string;
+        ads_txt: string;
+    };
 };
 
-export default function GoogleAdsSettings({ settings, ads_txt_url }: Props) {
+export default function GoogleAdsSettings({
+    settings,
+    ads_txt_url,
+    fallback,
+}: Props) {
     const form = useForm(settings);
     const { data, setData, errors } = form;
 
@@ -92,16 +100,16 @@ export default function GoogleAdsSettings({ settings, ads_txt_url }: Props) {
 
                     <AdminSectionCard
                         title="Accounts"
-                        description="Identifiers from your Google accounts."
+                        description="Identifiers from your Google accounts. A blank AdSense id or ads.txt uses the built-in publisher until you store one."
                     >
                         <div className="grid gap-4 sm:grid-cols-2">
                             <Field
                                 label="AdSense client ID"
-                                hint="Needed for regular AdSense units."
+                                hint={`Leave blank to use ${fallback.adsense_client_id}. On the server, php artisan adsense:connect stores that id and replaces ads.txt.`}
                                 error={errors.adsense_client_id}
                             >
                                 <Input
-                                    placeholder="ca-pub-1234567890123456"
+                                    placeholder={fallback.adsense_client_id}
                                     value={data.adsense_client_id}
                                     onChange={(event) =>
                                         setData(
@@ -129,14 +137,14 @@ export default function GoogleAdsSettings({ settings, ads_txt_url }: Props) {
                             </Field>
                             <Field
                                 label="ads.txt"
-                                hint={`Published at ${ads_txt_url}. Paste the lines Google gives you.`}
+                                hint={`Published at ${ads_txt_url}. Leave blank to publish the built-in line. php artisan adsense:connect replaces the stored lines.`}
                                 error={errors.ads_txt}
                                 className="sm:col-span-2"
                             >
                                 <Textarea
                                     rows={6}
                                     className="font-mono text-xs"
-                                    placeholder="google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0"
+                                    placeholder={fallback.ads_txt}
                                     value={data.ads_txt}
                                     onChange={(event) =>
                                         setData('ads_txt', event.target.value)

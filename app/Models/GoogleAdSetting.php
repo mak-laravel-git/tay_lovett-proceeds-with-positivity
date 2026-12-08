@@ -50,4 +50,40 @@ class GoogleAdSetting extends Model
 
         return $settings->wasRecentlyCreated ? $settings->refresh() : $settings;
     }
+
+    /**
+     * Publisher id for the page head and ad units. A stored id wins; otherwise the built-in publisher in config.
+     */
+    public function publisherClientId(): string
+    {
+        return self::validClientId($this->adsense_client_id) ?? self::fallbackClientId();
+    }
+
+    /** Publisher id without loading a settings row. A stored id wins; otherwise the built-in publisher. */
+    public static function resolvedClientId(): string
+    {
+        return self::validClientId(self::query()->value('adsense_client_id')) ?? self::fallbackClientId();
+    }
+
+    /**
+     * ads.txt body. Stored lines win; an empty field publishes the built-in line.
+     */
+    public static function resolvedAdsTxt(): string
+    {
+        $stored = trim((string) self::query()->value('ads_txt'));
+
+        return $stored !== '' ? $stored : trim((string) config('adsense.ads_txt'));
+    }
+
+    public static function fallbackClientId(): string
+    {
+        return self::validClientId(config('adsense.client_id')) ?? '';
+    }
+
+    private static function validClientId(mixed $clientId): ?string
+    {
+        $clientId = trim((string) $clientId);
+
+        return preg_match('/^ca-pub-\d{10,20}$/', $clientId) === 1 ? $clientId : null;
+    }
 }
