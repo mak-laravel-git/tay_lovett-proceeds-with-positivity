@@ -2,6 +2,8 @@
 
 namespace App\Services\Ads\Providers\TheoremReach;
 
+use Illuminate\Http\Request;
+
 /**
  * TheoremReach publisher signatures.
  *
@@ -42,6 +44,15 @@ final class TheoremReachSignature
         return hash_hmac('sha1', $urlBeforeHash, $secret);
     }
 
+    /**
+     * The URL exactly as it was called. Not Request::fullUrl(), which re-sorts the query string and so
+     * changes the signed bytes.
+     */
+    public static function requestUrl(Request $request): string
+    {
+        return $request->getSchemeAndHttpHost().$request->getRequestUri();
+    }
+
     public static function verifyCallbackUrl(string $fullUrl, string $secret): bool
     {
         $parts = self::splitHash($fullUrl);
@@ -59,39 +70,12 @@ final class TheoremReachSignature
     }
 
     /**
-     * Verify using the raw QUERY_STRING (hash stripped). More stable across APP_URL / proxy differences.
-     */
-    public static function verifyCallbackQuery(string $rawQuery, string $secret): bool
-    {
-        if ($rawQuery === '' || $secret === '') {
-            return false;
-        }
-
-        if (preg_match('/(?:^|&)hash=([^&]*)/', $rawQuery, $matches) !== 1) {
-            return false;
-        }
-
-        $provided = rawurldecode($matches[1]);
-        $prefix = preg_replace('/(?:^|&)hash=[^&]*/', '', $rawQuery) ?? '';
-        $prefix = trim($prefix, '&');
-
-        if ($prefix === '' || $provided === '') {
-            return false;
-        }
-
-        $expectedHex = self::signCallbackUrl($prefix, $secret);
-        $expectedB64 = self::signEntryUrl($prefix, $secret);
-
-        return hash_equals(strtolower($expectedHex), strtolower($provided))
-            || hash_equals($expectedB64, $provided);
-    }
-
-    /**
      * @return array{prefix: string, hash: string}|null
      */
     public static function splitHash(string $url): ?array
     {
-        if (preg_match('/^(.*)[?&]hash=([^&]*)(.*)$/', $url, $matches) !== 1) {
+        // hash must be last: anything after it would be read by the app but not covered by the signature.
+        if (preg_match('/^(.*)[?&]hash=([^&]*)$/D', $url, $matches) !== 1) {
             return null;
         }
 

@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * TheoremReach Event Webhook for reversals and bans.
  *
- * Official FAQ: reversals are NOT sent through the standard Reward Callback.
+ * The event fields arrive nested under "data"; the body is not signed.
  * The webhook URL carries enc_salt + hash (HMAC-SHA1 of the URL up to &hash=).
  * Any 2xx acknowledges; otherwise TheoremReach retries for about a week.
  */
@@ -34,8 +34,7 @@ class TheoremReachEventWebhookController extends Controller
         }
 
         $secret = (string) $provider->setting('api_secret');
-        $valid = TheoremReachSignature::verifyCallbackUrl($request->fullUrl(), $secret)
-            || TheoremReachSignature::verifyCallbackQuery($request->server->getString('QUERY_STRING'), $secret);
+        $valid = TheoremReachSignature::verifyCallbackUrl(TheoremReachSignature::requestUrl($request), $secret);
 
         if (! $valid) {
             ProviderCallback::query()->create([
@@ -53,6 +52,7 @@ class TheoremReachEventWebhookController extends Controller
         }
 
         $payload = $request->isJson() ? $request->json()->all() : $request->all();
+        $payload = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
         $eventType = strtolower((string) ($payload['event_type'] ?? $request->query('event_type', '')));
 
         $reversed = [];

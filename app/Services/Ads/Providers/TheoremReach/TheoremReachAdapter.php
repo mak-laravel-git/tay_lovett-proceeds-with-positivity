@@ -6,10 +6,12 @@ use App\Enums\CallOutcome;
 use App\Models\AdActivity;
 use App\Models\AdProvider;
 use App\Services\Ads\Contracts\AdProviderAdapter;
+use App\Services\Ads\Contracts\HandlesReturn;
 use App\Services\Ads\Data\CallbackPayload;
 use App\Services\Ads\Data\Offer;
 use App\Services\Ads\Data\OfferRequest;
 use App\Services\Ads\Data\OfferResult;
+use App\Services\Ads\Data\ReturnInfo;
 use App\Services\Ads\ProviderComplianceGate;
 use App\Support\Micros;
 use Illuminate\Http\Request;
@@ -20,10 +22,10 @@ use InvalidArgumentException;
  * TheoremReach publisher offerwall (signed entry) + server reward callback.
  *
  * Browser onReward / redirect success is never authoritative. Credits come only from
- * a verified S2S callback. debug=true is test-only. Reversals arrive on the separate
- * Event Webhook controller, not this reward callback.
+ * a verified S2S callback. debug=true is test-only. Reversals arrive on the Event Webhook,
+ * and also here (reversal=true) when "Include Reversals In Reward Callback" is enabled.
  */
-class TheoremReachAdapter implements AdProviderAdapter
+class TheoremReachAdapter implements AdProviderAdapter, HandlesReturn
 {
     public const KEY = 'theoremreach';
 
@@ -121,10 +123,9 @@ class TheoremReachAdapter implements AdProviderAdapter
         }
 
         $secret = (string) $provider->setting('api_secret');
-        $fullUrl = $request->fullUrl();
+        $fullUrl = TheoremReachSignature::requestUrl($request);
         $rawQuery = $request->server->getString('QUERY_STRING');
-        $signatureValid = TheoremReachSignature::verifyCallbackUrl($fullUrl, $secret)
-            || TheoremReachSignature::verifyCallbackQuery($rawQuery, $secret);
+        $signatureValid = TheoremReachSignature::verifyCallbackUrl($fullUrl, $secret);
 
         // Optional dashboard-confirmed vector override for local fixtures.
         $vector = $provider->configValue('callback_hash_test_vector');
@@ -134,16 +135,18 @@ class TheoremReachAdapter implements AdProviderAdapter
             }
         }
 
-        $transactionId = $this->stringOrNull($params['transaction_id'] ?? $params['tx_id'] ?? null);
+        // tx_id is unique per reward; transaction_id echoes our entry link and repeats across a wall session.
+        $entryTx = $this->stringOrNull($params['transaction_id'] ?? null);
+        $transactionId = $this->stringOrNull($params['tx_id'] ?? null) ?? $entryTx;
         $userId = $this->stringOrNull($params['user_id'] ?? null);
         $externalTx = $this->stringOrNull($params['external_transaction_id'] ?? null);
         $activityId = null;
 
         if ($externalTx !== null && Str::isUlid($externalTx)) {
             $activityId = strtolower($externalTx);
-        } elseif ($transactionId !== null && Str::isUlid($transactionId)) {
+        } elseif ($entryTx !== null && Str::isUlid($entryTx)) {
             // When we set transaction_id on entry to the activity ULID.
-            $activityId = strtolower($transactionId);
+            $activityId = strtolower($entryTx);
         }
 
         $isDebug = filter_var($params['debug'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -182,6 +185,24 @@ class TheoremReachAdapter implements AdProviderAdapter
             kind: $isReversal ? CallbackPayload::KIND_REJECTED : CallbackPayload::KIND_COMPLETION,
             sanitized: collect($params)->except(['hash'])->all(),
             isTestEvent: $isDebug,
+        );
+    }
+
+    /**
+     * Browser redirects are hashed like reward callbacks. They only record that the user came back.
+     */
+    public function parseReturn(AdProvider $provider, Request $request): ReturnInfo
+    {
+        $activityId = $this->stringOrNull($request->query('external_transaction_id'));
+        $reason = $this->stringOrNull($request->query('term_reason'));
+
+        return new ReturnInfo(
+            activityId: $activityId !== null && Str::isUlid($activityId) ? strtolower($activityId) : null,
+            verified: TheoremReachSignature::verifyCallbackUrl(
+                TheoremReachSignature::requestUrl($request),
+                (string) $provider->setting('api_secret'),
+            ),
+            providerStatus: $reason === null ? null : Str::limit($reason, 60, ''),
         );
     }
 
