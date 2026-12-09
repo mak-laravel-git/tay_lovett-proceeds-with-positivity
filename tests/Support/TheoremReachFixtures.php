@@ -31,10 +31,8 @@ final class TheoremReachFixtures
         $params = array_filter($params, fn ($value) => $value !== null);
 
         $query = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-        // Sign the raw query (without hash) — matches TheoremReachSignature::verifyCallbackQuery.
-        $hash = TheoremReachSignature::signCallbackUrl($query, $secret);
 
-        return '/api/webhooks/theoremreach/reward?'.$query.'&hash='.rawurlencode($hash);
+        return self::signed('/api/webhooks/theoremreach/reward?'.$query, $secret);
     }
 
     /**
@@ -47,8 +45,12 @@ final class TheoremReachFixtures
             'enc_salt' => 'salt-'.bin2hex(random_bytes(3)),
         ], '', '&', PHP_QUERY_RFC3986);
 
-        $hash = TheoremReachSignature::signCallbackUrl($query, $secret);
+        return self::signed('/api/webhooks/theoremreach/events?'.$query, $secret);
+    }
 
-        return '/api/webhooks/theoremreach/events?'.$query.'&hash='.rawurlencode($hash);
+    /** The hash covers the full URL up to &hash=. */
+    private static function signed(string $path, string $secret): string
+    {
+        return $path.'&hash='.TheoremReachSignature::signCallbackUrl(url('/').$path, $secret);
     }
 }

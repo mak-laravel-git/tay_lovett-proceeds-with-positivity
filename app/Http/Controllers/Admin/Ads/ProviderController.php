@@ -79,11 +79,16 @@ class ProviderController extends Controller
                     'last_tested_at' => $provider->last_tested_at?->toIso8601String(),
                     'last_success_at' => $provider->last_success_at?->toIso8601String(),
                     'last_error_category' => $provider->last_error_category,
-                    'callback_url' => url("/api/webhooks/{$provider->key}/reward"),
+                    // TheoremReach fills these placeholders in; without them a reward cannot be matched.
+                    'callback_url' => url("/api/webhooks/{$provider->key}/reward").($provider->key === 'theoremreach'
+                        ? '?user_id={user_id}&tx_id={tx_id}&reward={reward}&currency={reward_amount_in_dollars}&external_transaction_id={external_transaction_id}'
+                        : ''),
                     'events_url' => $provider->key === 'theoremreach'
                         ? url('/api/webhooks/theoremreach/events')
                         : null,
-                    'return_url' => url("/surveys/return/{$provider->key}"),
+                    'return_url' => url("/surveys/return/{$provider->key}").($provider->key === 'theoremreach'
+                        ? '?external_transaction_id={external_transaction_id}'
+                        : ''),
                 ];
             })->all(),
             // The order the fallback chain will actually use right now.

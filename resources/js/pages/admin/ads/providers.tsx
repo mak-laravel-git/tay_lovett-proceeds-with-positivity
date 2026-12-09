@@ -279,7 +279,7 @@ export default function AdsProviders({
                                         <CopyField
                                             label="Event webhook (reversals / bans)"
                                             value={provider.events_url}
-                                            help="TheoremReach reversals are not sent on the reward callback. Configure this Event Webhook URL in the publisher dashboard."
+                                            help="Reports reversals and bans. Configure this Event Webhook URL in the publisher dashboard."
                                         />
                                     ) : null}
                                     <CopyField
