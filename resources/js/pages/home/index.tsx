@@ -9,6 +9,7 @@ import { ShareDialog } from '@/components/share-dialog';
 import { Pill } from '@/components/ui-brand';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useAdBreak } from '@/hooks/use-ad-break';
 import { getJson } from '@/lib/ads-api';
 import { cn } from '@/lib/utils';
 
@@ -26,7 +27,7 @@ type Props = QuotePage & {
 const heroButton =
     'inline-flex items-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-black shadow-[0_4px_12px_rgba(0,0,0,0.1)]';
 
-/** Every published quote, open to anyone. Visitors and guests cannot save or earn, so those actions point to log in. */
+/** Every published quote, open to anyone. Save and Generate Ad match the signed-in feed; guests are sent to log in when they tap them. */
 export default function Home({
     quotes,
     next_page,
@@ -44,6 +45,8 @@ export default function Home({
     const [sharing, setSharing] = useState<PublicQuote | null>(null);
     const showAd = useBetweenAds('feed_between', list.length);
     const signedIn = Boolean(auth.user);
+    // Same survey break as the signed-in feed; guests never reach start() — the card sends them to log in first.
+    const adBreak = useAdBreak();
 
     const load = async (nextCategory: string, page: number) => {
         setLoading(true);
@@ -208,6 +211,7 @@ export default function Home({
                         quote={quote}
                         index={index}
                         onShare={setSharing}
+                        onGenerateAd={adBreak.start}
                     />
                     {showAd(index) ? (
                         <DisplayAdSlot location="feed_between" />
@@ -240,6 +244,8 @@ export default function Home({
             ) : null}
 
             {list.length > 0 ? <DisplayAdSlot location="feed_below" /> : null}
+
+            {adBreak.element}
 
             <ShareDialog quote={sharing} onClose={() => setSharing(null)} />
         </>
