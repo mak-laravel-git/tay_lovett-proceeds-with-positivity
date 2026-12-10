@@ -1,12 +1,22 @@
 import { Form, Link } from '@inertiajs/react';
-import { Check, Circle, Eye, LoaderCircle, Minus, Send, X } from 'lucide-react';
+import {
+    Check,
+    Circle,
+    Copy,
+    Eye,
+    LoaderCircle,
+    Minus,
+    Send,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AdStep } from '@/components/quote-workflow/ad-step';
 import { GenerateStep } from '@/components/quote-workflow/generate-step';
 import { SurveyStep } from '@/components/quote-workflow/survey-step';
 import { Button } from '@/components/ui/button';
-import { cancelWorkflow } from '@/lib/workflow-api';
+import { useClipboard } from '@/hooks/use-clipboard';
+import { workflowApi } from '@/lib/workflow-api';
 import type { Workflow, WorkflowStep } from '@/lib/workflow-api';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +35,7 @@ export function WorkflowPanel({ workflow, onChange, onClose }: Props) {
         setCancelling(true);
 
         try {
-            await cancelWorkflow(workflow.id);
+            await workflowApi(workflow.guest).cancel(workflow.id);
             onClose();
         } catch (caught) {
             toast.error(
@@ -106,6 +116,8 @@ function Result({
     onClose: () => void;
 }) {
     const quote = workflow.quote;
+    const [, copy] = useClipboard();
+    const guest = workflow.guest === true;
 
     return (
         <div className="grid gap-3" role="status">
@@ -115,13 +127,15 @@ function Result({
                         {quote.text}
                     </blockquote>
                     <p className="text-sm text-muted-foreground">
-                        {quote.status === 'published'
-                            ? 'Your quote is published to the feed.'
-                            : quote.status === 'approved'
-                              ? 'Your quote is ready. Publish it when you want it on the feed.'
-                              : quote.status === 'rejected'
-                                ? 'This quote was not approved for the feed.'
-                                : 'Your quote is waiting for a review before it can be published.'}
+                        {guest
+                            ? 'Your quote is ready. It is not saved: copy it now, or create a free account to keep quotes and publish them.'
+                            : quote.status === 'published'
+                              ? 'Your quote is published to the feed.'
+                              : quote.status === 'approved'
+                                ? 'Your quote is ready. Publish it when you want it on the feed.'
+                                : quote.status === 'rejected'
+                                  ? 'This quote was not approved for the feed.'
+                                  : 'Your quote is waiting for a review before it can be published.'}
                     </p>
                 </>
             ) : (
@@ -130,6 +144,18 @@ function Result({
                 </p>
             )}
             <div className="flex flex-wrap gap-2">
+                {guest && quote ? (
+                    <Button
+                        variant="secondary"
+                        onClick={async () => {
+                            if (await copy(quote.text)) {
+                                toast.success('Quote copied');
+                            }
+                        }}
+                    >
+                        <Copy /> Copy
+                    </Button>
+                ) : null}
                 {quote?.status === 'approved' ? (
                     <Form
                         action={`/studio/quotes/${quote.slug}/publish`}

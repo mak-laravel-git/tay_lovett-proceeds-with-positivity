@@ -45,8 +45,19 @@ class RewardedAdService
      */
     public function unitFor(QuoteWorkflow $workflow, AdStep $step): ?array
     {
+        return $this->unitForRules($workflow->settings_snapshot, $step);
+    }
+
+    /**
+     * The same as unitFor(), for rules that are not stored on a run (a guest keeps them in the session).
+     *
+     * @param  array<string, mixed>  $rules
+     * @return array{placement_id: int|null, ad_unit_path: string, load_timeout_seconds: int, min_watch_seconds: int, test_mode: bool}|null
+     */
+    public function unitForRules(array $rules, AdStep $step): ?array
+    {
         $testMode = GoogleAdSetting::current()->test_mode;
-        $chosen = $workflow->rule($step->prefix().'_placement_id');
+        $chosen = $rules[$step->prefix().'_placement_id'] ?? null;
 
         $placement = $chosen === null
             ? null
@@ -114,16 +125,7 @@ class RewardedAdService
                 $this->refuse('This ad session has expired. Please try again.');
             }
 
-            $changes = match (true) {
-                $event === 'ready' && $status === AdAttemptStatus::Issued => ['status' => AdAttemptStatus::Ready, 'ready_at' => now()],
-                $event === 'shown' && $status === AdAttemptStatus::Ready => ['status' => AdAttemptStatus::Shown, 'shown_at' => now()],
-                $event === 'granted' && $status === AdAttemptStatus::Shown => $this->grant($row),
-                $event === 'closed' && $status === AdAttemptStatus::Shown => ['status' => AdAttemptStatus::Dismissed, 'closed_at' => now()],
-                $event === 'declined' && $status === AdAttemptStatus::Ready => ['status' => AdAttemptStatus::Dismissed, 'closed_at' => now()],
-                $event === 'unavailable' && $status === AdAttemptStatus::Issued => ['status' => AdAttemptStatus::Unavailable],
-                $event === 'error' && $status->isOpen() => ['status' => AdAttemptStatus::Error],
-                default => $this->refuse('That ad event was not expected.'),
-            };
+            $changes = $this->transition($status, $event, $row->shown_at, $row->min_watch_seconds);
 
             if ($detail !== null && $detail !== '') {
                 $changes['error_detail'] = mb_substr($detail, 0, 191);
@@ -136,11 +138,33 @@ class RewardedAdService
     }
 
     /**
+     * What one browser event does to an attempt in this status: the new status and the times to record. Only the
+     * order of events decides it, so a stored attempt and a guest's session attempt share these rules.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException when the event is out of order or the ad has not played long enough
+     */
+    public function transition(AdAttemptStatus $status, string $event, ?CarbonInterface $shownAt, int $minWatchSeconds): array
+    {
+        return match (true) {
+            $event === 'ready' && $status === AdAttemptStatus::Issued => ['status' => AdAttemptStatus::Ready, 'ready_at' => now()],
+            $event === 'shown' && $status === AdAttemptStatus::Ready => ['status' => AdAttemptStatus::Shown, 'shown_at' => now()],
+            $event === 'granted' && $status === AdAttemptStatus::Shown => $this->grant($shownAt, $minWatchSeconds),
+            $event === 'closed' && $status === AdAttemptStatus::Shown => ['status' => AdAttemptStatus::Dismissed, 'closed_at' => now()],
+            $event === 'declined' && $status === AdAttemptStatus::Ready => ['status' => AdAttemptStatus::Dismissed, 'closed_at' => now()],
+            $event === 'unavailable' && $status === AdAttemptStatus::Issued => ['status' => AdAttemptStatus::Unavailable],
+            $event === 'error' && $status->isOpen() => ['status' => AdAttemptStatus::Error],
+            default => $this->refuse('That ad event was not expected.'),
+        };
+    }
+
+    /**
      * @return array{status: AdAttemptStatus, granted_at: CarbonInterface}
      */
-    private function grant(RewardedAdAttempt $attempt): array
+    private function grant(?CarbonInterface $shownAt, int $minWatchSeconds): array
     {
-        if ($attempt->shown_at === null || $attempt->shown_at->copy()->addSeconds($attempt->min_watch_seconds)->isFuture()) {
+        if ($shownAt === null || $shownAt->copy()->addSeconds($minWatchSeconds)->isFuture()) {
             $this->refuse('The ad has not played long enough yet.');
         }
 

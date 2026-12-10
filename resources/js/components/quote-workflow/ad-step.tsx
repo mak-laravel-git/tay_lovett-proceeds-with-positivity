@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { runRewardedAd } from '@/lib/rewarded-ad';
-import { issueAd, reportAdEvent } from '@/lib/workflow-api';
+import { workflowApi } from '@/lib/workflow-api';
 import type { AdEventName, AdUnit, Workflow } from '@/lib/workflow-api';
 
 type Phase = 'loading' | 'ready' | 'playing' | 'stopped';
@@ -29,6 +29,7 @@ export function AdStep({ workflow, onChange }: Props) {
     const unit = useRef<AdUnit | null>(null);
     const mounted = useRef(true);
     const id = workflow.id;
+    const api = workflowApi(workflow.guest);
 
     const fail = useCallback((caught: unknown) => {
         if (mounted.current) {
@@ -69,7 +70,7 @@ export function AdStep({ workflow, onChange }: Props) {
                         }
                     }
 
-                    const response = await reportAdEvent(
+                    const response = await api.reportAdEvent(
                         id,
                         attempt.attempt_id,
                         event,
@@ -89,7 +90,7 @@ export function AdStep({ workflow, onChange }: Props) {
                 })
                 .catch(fail);
         },
-        [id, onChange, fail],
+        [api, id, onChange, fail],
     );
 
     const load = useCallback(async () => {
@@ -97,7 +98,7 @@ export function AdStep({ workflow, onChange }: Props) {
         setMessage(null);
 
         try {
-            const response = await issueAd(id);
+            const response = await api.issueAd(id);
 
             if (!mounted.current) {
                 return;
@@ -135,7 +136,7 @@ export function AdStep({ workflow, onChange }: Props) {
         } catch (caught) {
             fail(caught);
         }
-    }, [id, onChange, report, fail]);
+    }, [api, id, onChange, report, fail]);
 
     useEffect(() => {
         mounted.current = true;

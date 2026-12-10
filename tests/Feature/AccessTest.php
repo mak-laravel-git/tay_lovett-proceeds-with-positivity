@@ -2,28 +2,21 @@
 
 use App\Models\User;
 
-test('guests visiting the home page are sent to login', function () {
-    $this->get(route('home'))->assertRedirect(route('login'));
+test('visitors can open the public home page without logging in', function () {
+    $this->get(route('home'))->assertOk();
 });
 
-test('verified users are sent to the feed', function () {
+test('verified users can open the feed', function () {
     $user = User::factory()->create();
-
-    $this->actingAs($user)
-        ->get(route('home'))
-        ->assertRedirect(route('feed'));
 
     $this->actingAs($user)
         ->get(route('feed'))
         ->assertOk();
 });
 
-test('administrators are sent to the admin home', function () {
-    $admin = User::factory()->administrator()->create();
-
-    $this->actingAs($admin)
-        ->get(route('home'))
-        ->assertRedirect(route('admin.home'));
+test('signed-in users also see the public home page', function () {
+    $this->actingAs(User::factory()->create())->get(route('home'))->assertOk();
+    $this->actingAs(User::factory()->administrator()->create())->get(route('home'))->assertOk();
 });
 
 test('users cannot open the admin home', function () {

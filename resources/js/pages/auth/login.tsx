@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
+import { UserRound } from 'lucide-react';
 import { useState } from 'react';
 import {
     AuthField,
@@ -41,7 +42,11 @@ export default function Login({ status, canResetPassword }: Props) {
                     <>
                         {status ? <AuthNotice>{status}</AuthNotice> : null}
 
-                        <AuthField id="email" label="Email address" error={errors.email}>
+                        <AuthField
+                            id="email"
+                            label="Email address"
+                            error={errors.email}
+                        >
                             <Input
                                 id="email"
                                 type="email"
@@ -83,8 +88,15 @@ export default function Login({ status, canResetPassword }: Props) {
                         </AuthField>
 
                         <div className="flex items-center gap-2.5">
-                            <Checkbox id="remember" name="remember" tabIndex={3} />
-                            <Label htmlFor="remember" className="text-sm text-muted-ink">
+                            <Checkbox
+                                id="remember"
+                                name="remember"
+                                tabIndex={3}
+                            />
+                            <Label
+                                htmlFor="remember"
+                                className="text-sm text-muted-ink"
+                            >
                                 Keep me signed in
                             </Label>
                         </div>
@@ -130,6 +142,24 @@ export default function Login({ status, canResetPassword }: Props) {
                     </>
                 )}
             </Form>
+
+            <div className="mt-5 grid gap-2 border-t pt-5">
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 rounded-xl font-bold"
+                    tabIndex={7}
+                    onClick={() => router.post('/guest')}
+                    data-test="guest-button"
+                >
+                    <UserRound />
+                    Continue as guest
+                </Button>
+                <p className="text-center text-xs text-muted-ink">
+                    Guests can read quotes and create a few. Nothing is saved
+                    and no points are earned.
+                </p>
+            </div>
         </>
     );
 }
