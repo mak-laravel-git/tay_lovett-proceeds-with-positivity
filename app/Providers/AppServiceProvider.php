@@ -2,17 +2,20 @@
 
 namespace App\Providers;
 
+use App\Services\Guest\GuestSession;
 use App\Services\Mail\Contracts\MailGateway;
 use App\Services\Mail\LogGateway;
 use App\Services\Mail\MailgunGateway;
 use App\Services\Mail\MailService;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -55,9 +58,19 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureGuestSessions();
         $this->configureMaintenanceMode();
         $this->configureMailRateLimit();
         $this->configureDevQueueWorker();
+    }
+
+    /**
+     * Signing in ends guest mode. Without this the guest values would stay in the session of the account that
+     * just logged in.
+     */
+    protected function configureGuestSessions(): void
+    {
+        Event::listen(Login::class, fn () => app(GuestSession::class)->end());
     }
 
     /**

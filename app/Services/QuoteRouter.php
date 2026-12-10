@@ -35,6 +35,36 @@ class QuoteRouter
      */
     public function generate(User $user, QuoteCategory $category, QuoteStatus $status = QuoteStatus::Approved): Quote
     {
+        return $this->route($category, $user->id, fn (string $text): Quote => $this->generator->store($category, $text, $user->id, $status));
+    }
+
+    /**
+     * Generate the text of a quote for a guest. Nothing is stored for review; only the usual cost records
+     * (the daily budget and the generation log, which has no user) are written.
+     */
+    public function generateText(QuoteCategory $category): string
+    {
+        return $this->route($category, null, function (string $text): string {
+            $text = trim($text);
+
+            if ($text === '') {
+                throw ValidationException::withMessages(['text' => 'The quote could not be generated.']);
+            }
+
+            return $text;
+        });
+    }
+
+    /**
+     * Walk the routed providers until one answers, and hand its text to `$keep`.
+     *
+     * @template TResult
+     *
+     * @param  callable(string): TResult  $keep  Turns the provider's text into the result (storing it, or not).
+     * @return TResult
+     */
+    private function route(QuoteCategory $category, ?int $userId, callable $keep): mixed
+    {
         $settings = AiSetting::current();
 
         if (! $settings->generation_enabled) {
@@ -85,16 +115,11 @@ class QuoteRouter
                 $inputTokens = $response->usage->inputTokens ?? null;
                 $outputTokens = $response->usage->outputTokens ?? null;
                 $this->budget->spend($reservation, $inputTokens, $outputTokens);
-                $quote = $this->generator->store(
-                    $category,
-                    (string) ($response['text'] ?? ''),
-                    $user->id,
-                    $status,
-                );
+                $result = $keep((string) ($response['text'] ?? ''));
 
                 AiGenerationLog::query()->create([
-                    'user_id' => $user->id,
-                    'quote_id' => $quote->id,
+                    'user_id' => $userId,
+                    'quote_id' => $result instanceof Quote ? $result->id : null,
                     'driver' => $credential->driver,
                     'model' => $model->name,
                     'credential_label' => $credential->label,
@@ -104,14 +129,14 @@ class QuoteRouter
                     'spent_cents' => $reservation->amount_cents,
                 ]);
 
-                return $quote;
+                return $result;
             } catch (Throwable $exception) {
                 $categoryName = $this->classifier->classify($exception);
                 $this->budget->spend($reservation, null, null);
                 $this->rememberFailure($credential, $categoryName, $settings->default_cooldown_seconds);
 
                 AiGenerationLog::query()->create([
-                    'user_id' => $user->id,
+                    'user_id' => $userId,
                     'driver' => $credential->driver,
                     'model' => $model->name,
                     'credential_label' => $credential->label,

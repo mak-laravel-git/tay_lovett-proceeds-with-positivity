@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\AppSettings;
 use App\Services\GoogleAds\DisplayAds;
+use App\Services\Guest\GuestSession;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -48,6 +49,8 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
                 'is_administrator' => $request->user()?->isAdministrator() ?? false,
             ],
+            // A guest is a session flag, not an account; a signed-in user is never also a guest.
+            'guest' => $request->user() === null && app(GuestSession::class)->active(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Regular Google ads for this page; null when they are off or the page must not carry any.
             'displayAds' => fn () => app(DisplayAds::class)->forRequest($request),

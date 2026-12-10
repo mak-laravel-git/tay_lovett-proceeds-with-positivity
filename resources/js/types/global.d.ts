@@ -12,6 +12,8 @@ declare module '@inertiajs/core' {
             name: string;
             site: Site;
             auth: Auth;
+            /** A guest is a temporary session with no account: quotes can be viewed and created, nothing is saved. */
+            guest: boolean;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

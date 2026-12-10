@@ -27,6 +27,9 @@ use App\Http\Controllers\Admin\WorkflowRunController;
 use App\Http\Controllers\Admin\WorkflowSettingsController;
 use App\Http\Controllers\AdsTxtController;
 use App\Http\Controllers\FeedController;
+use App\Http\Controllers\Guest\WorkflowController as GuestWorkflowController;
+use App\Http\Controllers\GuestController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PublicLegalController;
 use App\Http\Controllers\PublicQuoteController;
 use App\Http\Controllers\Studio\WorkflowController;
@@ -36,15 +39,24 @@ use App\Http\Controllers\WalletController;
 use App\Support\LegalDefaults;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    $user = auth()->user();
+// The public home: every published quote, open to visitors, guests and signed-in users.
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('home/quotes', [HomeController::class, 'more'])->middleware('throttle:60,1')->name('home.quotes');
 
-    if ($user === null) {
-        return redirect()->route('login');
-    }
-
-    return redirect()->route($user->isAdministrator() ? 'admin.home' : 'feed');
-})->name('home');
+// Temporary guest access: view quotes and create a few. A guest is only a session flag; nothing is saved.
+Route::post('guest', [GuestController::class, 'start'])->middleware('throttle:20,1')->name('guest.start');
+Route::post('guest/leave', [GuestController::class, 'leave'])->name('guest.leave');
+Route::middleware('guest.session')->prefix('guest')->name('guest.')->group(function () {
+    Route::get('studio', [GuestController::class, 'studio'])->name('studio');
+    Route::prefix('workflow')->name('workflow.')->group(function () {
+        Route::post('/', [GuestWorkflowController::class, 'store'])->middleware('throttle:20,1,guest-workflow-start')->name('store');
+        Route::get('{workflow}', [GuestWorkflowController::class, 'show'])->middleware('throttle:120,1,guest-workflow-show')->name('show');
+        Route::post('{workflow}/ads/attempts', [GuestWorkflowController::class, 'issueAd'])->middleware('throttle:20,1,guest-workflow-ad')->name('ads.issue');
+        Route::post('{workflow}/ads/attempts/{attempt}/events', [GuestWorkflowController::class, 'adEvent'])->middleware('throttle:80,1,guest-workflow-event')->name('ads.event');
+        Route::post('{workflow}/generate', [GuestWorkflowController::class, 'generate'])->middleware('throttle:10,1,guest-workflow-generate')->name('generate');
+        Route::post('{workflow}/cancel', [GuestWorkflowController::class, 'cancel'])->middleware('throttle:20,1,guest-workflow-cancel')->name('cancel');
+    });
+});
 
 // The public information pages: /privacy, /terms, /cookies, /rewards-policy, /about, /contact,
 // /community-guidelines, /how-it-works, /advertising-disclosure and /faq. None of them needs a login.

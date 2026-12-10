@@ -6,6 +6,7 @@ use App\Enums\AdStep;
 use App\Enums\FallbackAction;
 use App\Enums\FallbackReason;
 use App\Models\QuoteWorkflow;
+use App\Models\QuoteWorkflowSetting;
 use App\Models\WorkflowEvent;
 
 /**
@@ -36,12 +37,22 @@ class StepPolicy
      */
     public function mayContinue(QuoteWorkflow $workflow, FallbackReason $reason, ?AdStep $step = null): bool
     {
+        return $this->allows($workflow->settings_snapshot, $reason, $step);
+    }
+
+    /**
+     * The same rule for rules that are not stored on a run (a guest keeps them in the session).
+     *
+     * @param  array<string, mixed>  $rules
+     */
+    public function allows(array $rules, FallbackReason $reason, ?AdStep $step = null): bool
+    {
         $setting = match ($reason) {
             FallbackReason::AdUnavailable, FallbackReason::AdError, FallbackReason::AdDismissed => ($step ?? AdStep::BeforeSurvey)->prefix().'_on_'.$reason->value,
             FallbackReason::NoSurveys, FallbackReason::SurveyApiError, FallbackReason::Disqualified => 'survey_on_'.$reason->value,
         };
 
-        return $workflow->rule($setting) === FallbackAction::Continue->value;
+        return ($rules[$setting] ?? QuoteWorkflowSetting::defaults()[$setting] ?? null) === FallbackAction::Continue->value;
     }
 
     public function usedToday(int $userId): int

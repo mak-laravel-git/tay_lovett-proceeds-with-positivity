@@ -22,6 +22,8 @@ export type Workflow = {
     id: string;
     state: WorkflowState;
     active: boolean;
+    /** True for a guest's run, which is kept in the session and never saved. */
+    guest?: boolean;
     category: { id: number; name: string | null };
     steps: WorkflowStep[];
     survey: { awards_points: boolean; pending: boolean };
@@ -49,39 +51,49 @@ export type AdEventName =
 
 type WorkflowResponse = { workflow: Workflow };
 
-const base = (id: string) => `/studio/workflow/${id}`;
+function createApi(prefix: string) {
+    const base = (id: string) => `${prefix}/${id}`;
 
-export const startWorkflow = (categoryId: number): Promise<WorkflowResponse> =>
-    postJson<WorkflowResponse>('/studio/workflow', {
-        quote_category_id: categoryId,
-    });
+    return {
+        start: (categoryId: number): Promise<WorkflowResponse> =>
+            postJson<WorkflowResponse>(prefix, {
+                quote_category_id: categoryId,
+            }),
+        fetch: (id: string): Promise<WorkflowResponse> =>
+            getJson<WorkflowResponse>(base(id)),
+        issueAd: (
+            id: string,
+        ): Promise<
+            WorkflowResponse & { ad: AdUnit | null; message: string | null }
+        > => postJson(`${base(id)}/ads/attempts`),
+        reportAdEvent: (
+            id: string,
+            attemptId: string,
+            event: AdEventName,
+            detail?: string,
+        ): Promise<WorkflowResponse & { message: string | null }> =>
+            postJson(`${base(id)}/ads/attempts/${attemptId}/events`, {
+                event,
+                detail,
+            }),
+        generate: (id: string): Promise<WorkflowResponse> =>
+            postJson<WorkflowResponse>(`${base(id)}/generate`),
+        cancel: (id: string): Promise<WorkflowResponse> =>
+            postJson<WorkflowResponse>(`${base(id)}/cancel`),
+        offers: (
+            id: string,
+        ): Promise<
+            OffersResponse & WorkflowResponse & { message: string | null }
+        > => postJson(`${base(id)}/survey/offers`),
+    };
+}
 
-export const fetchWorkflow = (id: string): Promise<WorkflowResponse> =>
-    getJson<WorkflowResponse>(base(id));
+const signedIn = createApi('/studio/workflow');
+const guest = createApi('/guest/workflow');
 
-export const issueAd = (
-    id: string,
-): Promise<WorkflowResponse & { ad: AdUnit | null; message: string | null }> =>
-    postJson(`${base(id)}/ads/attempts`);
+/** The endpoints for a run: a guest's run lives in the session, a signed-in user's in the database. */
+export const workflowApi = (isGuest?: boolean) => (isGuest ? guest : signedIn);
 
-export const reportAdEvent = (
-    id: string,
-    attemptId: string,
-    event: AdEventName,
-    detail?: string,
-): Promise<WorkflowResponse & { message: string | null }> =>
-    postJson(`${base(id)}/ads/attempts/${attemptId}/events`, {
-        event,
-        detail,
-    });
-
-export const fetchWorkflowOffers = (
-    id: string,
-): Promise<OffersResponse & WorkflowResponse & { message: string | null }> =>
-    postJson(`${base(id)}/survey/offers`);
-
-export const generateQuote = (id: string): Promise<WorkflowResponse> =>
-    postJson<WorkflowResponse>(`${base(id)}/generate`);
-
-export const cancelWorkflow = (id: string): Promise<WorkflowResponse> =>
-    postJson<WorkflowResponse>(`${base(id)}/cancel`);
+export const startWorkflow = signedIn.start;
+export const fetchWorkflow = signedIn.fetch;
+export const fetchWorkflowOffers = signedIn.offers;

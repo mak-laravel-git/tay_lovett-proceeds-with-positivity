@@ -2,7 +2,7 @@ import { RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { fetchWorkflow, generateQuote } from '@/lib/workflow-api';
+import { workflowApi } from '@/lib/workflow-api';
 import type { Workflow } from '@/lib/workflow-api';
 
 // How often to look again while another tab (or an interrupted request) is generating.
@@ -16,6 +16,7 @@ type Props = {
 /** Creates the quote as soon as the run is ready for it, and offers a retry if that fails. */
 export function GenerateStep({ workflow, onChange }: Props) {
     const id = workflow.id;
+    const api = workflowApi(workflow.guest);
     const ready = workflow.state === 'generate';
     const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +24,7 @@ export function GenerateStep({ workflow, onChange }: Props) {
         setError(null);
 
         try {
-            onChange((await generateQuote(id)).workflow);
+            onChange((await api.generate(id)).workflow);
         } catch (caught) {
             setError(
                 caught instanceof Error
@@ -32,17 +33,18 @@ export function GenerateStep({ workflow, onChange }: Props) {
             );
 
             // The run may have gone back a step (for example the survey was already used).
-            fetchWorkflow(id)
+            api.fetch(id)
                 .then((response) => onChange(response.workflow))
                 .catch(() => undefined);
         }
-    }, [id, onChange]);
+    }, [api, id, onChange]);
 
     useEffect(() => {
         if (!ready) {
             const poll = window.setInterval(
                 () =>
-                    void fetchWorkflow(id)
+                    void api
+                        .fetch(id)
                         .then((response) => onChange(response.workflow))
                         .catch(() => undefined),
                 RECHECK_MS,
@@ -50,7 +52,7 @@ export function GenerateStep({ workflow, onChange }: Props) {
 
             return () => window.clearInterval(poll);
         }
-    }, [ready, id, onChange]);
+    }, [ready, api, id, onChange]);
 
     // Once per mount; deferred so React strict mode does not send it twice. A failure waits for the button.
     const [started, setStarted] = useState(false);
