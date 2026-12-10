@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Sparkle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -40,13 +40,21 @@ export function BrandMark({
     className?: string;
 }) {
     const { site } = usePage().props;
+    const label = name ?? site.name;
 
     return (
-        <div className={cn('flex min-w-0 items-center gap-3', className)}>
+        <Link
+            href="/"
+            className={cn(
+                'flex min-w-0 items-center gap-3 text-inherit no-underline',
+                className,
+            )}
+            aria-label={`${label} home`}
+        >
             <LogoSquare />
             <div className="min-w-0 leading-tight">
                 <b className="block truncate text-[13px] font-extrabold sm:text-[15px]">
-                    {name ?? site.name}
+                    {label}
                 </b>
                 {tagline && site.tagline ? (
                     <small className="hidden text-[10px] tracking-[0.9px] text-sky min-[361px]:block">
@@ -54,6 +62,6 @@ export function BrandMark({
                     </small>
                 ) : null}
             </div>
-        </div>
+        </Link>
     );
 }
