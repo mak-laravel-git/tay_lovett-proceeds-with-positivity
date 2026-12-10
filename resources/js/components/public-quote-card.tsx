@@ -1,5 +1,13 @@
-import { Link, usePage } from '@inertiajs/react';
-import { ArrowRight, Copy, LogIn, Share2, Sparkle } from 'lucide-react';
+import { router, usePage } from '@inertiajs/react';
+import {
+    ArrowRight,
+    Copy,
+    Heart,
+    Megaphone,
+    Share2,
+    Sparkle,
+} from 'lucide-react';
+import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { Reveal } from '@/components/motion/reveal';
 import { QuoteVisual } from '@/components/quote-card';
@@ -12,25 +20,29 @@ export type PublicQuote = {
     category: string;
 };
 
-const footerLink =
-    'inline-flex min-w-[140px] items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-[0_5px_15px_color-mix(in_srgb,var(--color-brand)_20%,transparent)] hover:bg-brand-hover';
-
 /**
- * A quote on the public home page. Anyone can read, copy and share it; saving and surveys need an account, so
- * visitors and guests are pointed to log in instead.
+ * A quote on the public home page. Copy and share work for everyone. Save and Generate Ad look the same as
+ * the signed-in feed; visitors without an account are sent to log in when they tap those actions.
  */
 export function PublicQuoteCard({
     quote,
     index,
     onShare,
+    onGenerateAd,
 }: {
     quote: PublicQuote;
     index: number;
     onShare: (quote: PublicQuote) => void;
+    /** Starts the survey flow on this page when the visitor is signed in (see useAdBreak). */
+    onGenerateAd: () => void;
 }) {
     const { site, auth } = usePage().props;
     const [, copy] = useClipboard();
     const signedIn = Boolean(auth.user);
+
+    const requireAccount = () => {
+        router.visit('/login');
+    };
 
     return (
         <Reveal>
@@ -52,6 +64,23 @@ export function PublicQuoteCard({
 
                 <div className="flex items-center justify-between gap-1.5 px-3 py-2">
                     <ActionButton
+                        onClick={() => {
+                            if (!signedIn) {
+                                requireAccount();
+                                return;
+                            }
+
+                            router.post(
+                                `/quotes/${quote.slug}/save`,
+                                {},
+                                { preserveScroll: true },
+                            );
+                        }}
+                    >
+                        <Heart className="size-4" />
+                        Save
+                    </ActionButton>
+                    <ActionButton
                         onClick={async () => {
                             if (await copy(quote.text)) {
                                 toast.success('Quote copied');
@@ -67,19 +96,24 @@ export function PublicQuoteCard({
 
                 <footer className="flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-brand-soft px-4 py-3">
                     <span className="text-xs text-muted-foreground">
-                        {signedIn
-                            ? 'Open this quote on its own page'
-                            : 'Log in to save quotes and earn rewards'}
+                        After reading this quote, tap Generate Ad
                     </span>
-                    {signedIn ? (
-                        <Link href={`/q/${quote.slug}`} className={footerLink}>
-                            Open <ArrowRight className="size-4" />
-                        </Link>
-                    ) : (
-                        <Link href="/login" className={footerLink}>
-                            <LogIn className="size-4" /> Log in
-                        </Link>
-                    )}
+                    <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => {
+                            if (!signedIn) {
+                                requireAccount();
+                                return;
+                            }
+
+                            onGenerateAd();
+                        }}
+                        className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2.5 text-sm font-extrabold text-white shadow-[0_5px_15px_color-mix(in_srgb,var(--color-brand)_20%,transparent)] hover:bg-brand-hover"
+                    >
+                        <Megaphone className="size-4" /> Generate Ad{' '}
+                        <ArrowRight className="size-4" />
+                    </motion.button>
                 </footer>
             </article>
         </Reveal>
